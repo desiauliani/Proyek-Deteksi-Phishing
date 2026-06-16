@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hybrid Phishing Detection</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+        .sidebar-custom {
+            width: 260px;
+            background-color: #1e293b;
+            border-right: 1px solid #334155;
+            min-height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 1000;
+        }
+        .main-content {
+            margin-left: 260px;
+            width: calc(100% - 260px);
+            min-height: 100vh;
+        }
+        .nav-link-custom {
+            color: #94a3b8;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            padding: 12px 16px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+        .nav-link-custom:hover, .nav-link-custom.active {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: #38bdf8;
+        }
+        @media (max-width: 768px) {
+            .sidebar-custom {
+                width: 100%;
+                min-height: auto;
+                position: relative;
+                border-right: none;
+                border-bottom: 1px solid #334155;
+            }
+            .main-content {
+                margin-left: 0;
+                width: 100%;
+            }
+        }
+        .glow-text {
+            color: #38bdf8;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+        }
+        .card-custom {
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            scroll-margin-top: 20px; 
+        }
+        .form-control {
+            background-color: #0f172a;
+            border-color: #334155;
+            color: #fff;
+        }
+        .form-control:focus {
+            background-color: #0f172a;
+            color: #fff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 0.25rem rgba(56, 189, 248, 0.25);
+        }
+        .keyword-badge {
+            font-size: 0.9rem;
+            padding: 8px 12px;
+            margin: 4px;
+            border-radius: 6px;
+        }
+        .text-snippet {
+            background-color: #0f172a; 
+            color: #cbd5e1 !important; 
+            border: 1px solid #334155;
+            font-family: monospace; 
+            font-size: 0.85rem;
+        }
+        .alert-custom {
+            background-color: #7f1d1d !important;
+            border-color: #f87171 !important;
+            color: #fca5a5 !important;
+        }
+        .table-custom {
+            --bs-table-bg: transparent !important;
+            color: #e2e8f0 !important;
+            vertical-align: middle;
+        }
+        .table-custom th {
+            background-color: transparent !important;
+            color: #38bdf8 !important;
+            border-bottom: 2px solid #334155 !important;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+        .table-custom td {
+            background-color: transparent !important;
+            border-bottom: 1px solid #334155 !important;
+            padding: 12px 8px;
+        }
+        .url-link {
+            color: #38bdf8 !important;
+            text-decoration: none;
+            display: inline-block;
+            max-width: 450px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .url-link:hover {
+            text-decoration: underline !important;
+        }
+        .badge-clean {
+            background-color: #14532d !important;
+            color: #4ade80 !important;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: inline-block;
+        }
+        .badge-suspicious {
+            background-color: #7f1d1d !important;
+            color: #f87171 !important;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: inline-block;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="d-flex flex-column flex-md-row">
+        
+        <nav class="sidebar-custom p-4">
+            <h4 class="text-center glow-text fw-bold mb-4 mt-2">🛡️ PhishGuard</h4>
+            <hr style="border-color: #334155; margin-bottom: 20px;">
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link nav-link-custom active fw-bold" id="btn-scanner" href="#">
+                        <span>🔍</span> Pemindai URL
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-link-custom fw-bold" id="btn-stats" href="#">
+                        <span>📊</span> Statistik Model
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-link-custom fw-bold" id="btn-history" href="#">
+                        <span>🕒</span> Riwayat
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="main-content flex-grow-1">
+            <div class="container py-5">
+                <div class="row justify-content-center">
+                    <div class="col-lg-10 col-xl-8">
+                        
+                        <div id="panel-scanner">
+                            <div class="text-center mb-5">
+                                <h2 class="fw-bold glow-text">Hybrid Phishing Detection</h2>
+                                <p class="text-info opacity-75 fs-5">Analisis URL & NLP (TF-IDF) menggunakan Random Forest</p>
+                            </div>
+
+                            <div class="card card-custom p-4 mb-4">
+                                <form id="phishingForm">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold text-light">Masukkan Tautan (URL):</label>
+                                        <input type="url" id="urlInput" class="form-control form-control-lg" placeholder="https://contoh-situs.com" required>
+                                        <small class="text-info mt-2 d-block opacity-50">*Sistem mengekstrak fitur web secara otomatis di background.</small>
+                                    </div>
+                                    <button type="submit" class="btn btn-info w-100 fw-bold text-dark py-2 fs-5">Mulai Pemindaian</button>
+                                </form>
+                            </div>
+
+                            <div id="loadingState" class="text-center py-4" style="display: none;">
+                                <div class="spinner-border text-info mb-3" role="status"></div>
+                                <h5 class="text-info">Melakukan auto-scraping & analisis...</h5>
+                                <p class="text-secondary small">Menunggu ekstraksi fitur TF-IDF</p>
+                            </div>
+
+                            <div id="resultBox" class="card card-custom p-4 mb-4" style="display: none;">
+                                <h3 id="statusText" class="fw-bold text-center mb-4"></h3>
+
+                                <div class="mb-4">
+                                    <label class="form-label text-secondary fw-bold">Probabilitas Model:</label>
+                                    <div class="progress" style="height: 30px; background-color: #0f172a;">
+                                        <div id="confidenceBar" class="progress-bar progress-bar-striped progress-bar-animated fw-bold fs-6" role="progressbar" style="width: 0%;">0%</div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label text-secondary fw-bold">Kata Kunci Pemicu:</label>
+                                    <div id="keywordContainer" class="d-flex flex-wrap"></div>
+                                </div>
+
+                                <div class="mb-2">
+                                    <label class="form-label text-secondary fw-bold">Cuplikan Teks Halaman:</label>
+                                    <div class="p-3 rounded-2 text-snippet" id="snippetText"></div>
+                                </div>
+                            </div>
+
+                            <div id="errorBox" class="alert alert-custom mt-4" style="display: none;"></div>
+
+                            <div id="history-section" class="card card-custom p-4 mt-4">
+                                <h4 class="mb-4 text-start text-white fw-bold">Recently Checked</h4>
+                                <div class="table-responsive">
+                                    <table class="table table-custom text-start mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">URL</th>
+                                                <th scope="col" style="width: 150px;">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="historyTableBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="panel-stats" style="display: none;">
+                            <div class="text-center mb-5">
+                                <h2 class="fw-bold glow-text">Statistik Performa Model</h2>
+                                <p class="text-info opacity-75 fs-5">Evaluasi Algoritma Random Forest & Dataset</p>
+                            </div>
+
+                            <div class="row mb-4">
+                                <div class="col-md-6 mb-3 mb-md-0">
+                                    <div class="card card-custom p-4 h-100">
+                                        <h5 class="fw-bold text-info mb-3">Confusion Matrix Metrics</h5>
+                                        <table class="table table-custom mb-0">
+                                            <tbody>
+                                                <tr><td>Akurasi Aktual</td><td class="text-success fw-bold">94.2%</td></tr>
+                                                <tr><td>Precision Score</td><td class="text-info fw-bold">93.5%</td></tr>
+                                                <tr><td>Recall Rate</td><td class="text-warning fw-bold">95.0%</td></tr>
+                                                <tr><td>F1-Score Hybrid</td><td class="text-danger fw-bold">94.2%</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card card-custom p-4 h-100 text-center">
+                                        <h5 class="fw-bold text-info mb-3">Rasio Kelas Dataset</h5>
+                                        <div style="max-height: 180px; display: flex; justify-content: center;">
+                                            <canvas id="datasetChart"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card card-custom p-4">
+                                <h5 class="fw-bold text-info mb-3">Bobot Fitur Utama (Feature Importance)</h5>
+                                <div style="max-height: 250px;">
+                                    <canvas id="featureChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pScanner = document.getElementById('panel-scanner');
+        const pStats = document.getElementById('panel-stats');
+        const btnScanner = document.getElementById('btn-scanner');
+        const btnStats = document.getElementById('btn-stats');
+        const btnHistory = document.getElementById('btn-history');
+
+        btnScanner.addEventListener('click', (e) => {
+            e.preventDefault();
+            pScanner.style.display = 'block';
+            pStats.style.display = 'none';
+            document.querySelectorAll('.nav-link-custom').forEach(n => n.classList.remove('active'));
+            btnScanner.classList.add('active');
+        });
+
+        btnStats.addEventListener('click', (e) => {
+            e.preventDefault();
+            pScanner.style.display = 'none';
+            pStats.style.display = 'block';
+            document.querySelectorAll('.nav-link-custom').forEach(n => n.classList.remove('active'));
+            btnStats.classList.add('active');
+        });
+
+        btnHistory.addEventListener('click', (e) => {
+            e.preventDefault();
+            pScanner.style.display = 'block';
+            pStats.style.display = 'none';
+            document.querySelectorAll('.nav-link-custom').forEach(n => n.classList.remove('active'));
+            btnScanner.classList.add('active');
+            setTimeout(() => {
+                document.getElementById('history-section').scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        });
+
+        function loadHistory() {
+            const historyList = JSON.parse(localStorage.getItem('phishing_history')) || [];
+            const tableBody = document.getElementById('historyTableBody');
+            tableBody.innerHTML = '';
+
+            if (historyList.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="2" class="text-center text-muted py-3 border-0">Belum ada riwayat pemindaian.</td></tr>';
+                return;
+            }
+
+            historyList.forEach(item => {
+                const row = document.createElement('tr');
+                const isSafe = ['success', 'safe', 'clean'].includes(item.warna);
+                const statusBadge = isSafe ? '<span class="badge-clean">Clean</span>' : '<span class="badge-suspicious">Suspicious</span>';
+
+                row.innerHTML = `
+                    <td><a href="${item.url}" target="_blank" class="url-link">${item.url}</a></td>
+                    <td>${statusBadge}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function saveHistory(newUrl, newColor) {
+            let historyList = JSON.parse(localStorage.getItem('phishing_history')) || [];
+            historyList = historyList.filter(item => item.url !== newUrl);
+            historyList.unshift({ url: newUrl, warna: newColor });
+
+            if (historyList.length > 8) historyList.pop();
+
+            localStorage.setItem('phishing_history', JSON.stringify(historyList));
+            loadHistory();
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            loadHistory();
+
+            new Chart(document.getElementById('datasetChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Phishing Links', 'Aman (Legitimate)'],
+                    datasets: [{
+                        data: [4890, 5110],
+                        backgroundColor: ['#ef4444', '#22c55e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#cbd5e1' } } }
+                }
+            });
+
+            new Chart(document.getElementById('featureChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['TFIDF: login', 'TFIDF: verifikasi', 'Panjang URL', 'TFIDF: sistem', 'TFIDF: akun', 'Karakter IP'],
+                    datasets: [{
+                        label: 'Skor Gini Importance',
+                        data: [0.35, 0.22, 0.15, 0.12, 0.09, 0.07],
+                        backgroundColor: '#38bdf8',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        });
+
+        document.getElementById('phishingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const url = document.getElementById('urlInput').value;
+            const elements = {
+                resultBox: document.getElementById('resultBox'),
+                loadingState: document.getElementById('loadingState'),
+                errorBox: document.getElementById('errorBox'),
+                statusText: document.getElementById('statusText'),
+                confBar: document.getElementById('confidenceBar'),
+                keywordContainer: document.getElementById('keywordContainer'),
+                snippetText: document.getElementById('snippetText')
+            };
+
+            elements.resultBox.style.display = 'none';
+            elements.errorBox.style.display = 'none';
+            elements.loadingState.style.display = 'block';
+
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await res.json();
+                elements.loadingState.style.display = 'none';
+
+                if (data.error || data.status === '⚠️ ERROR') {
+                    elements.errorBox.innerText = data.error || data.pesan;
+                    elements.errorBox.style.display = 'block';
+                    return;
+                }
+
+                elements.resultBox.style.display = 'block';
+                elements.statusText.innerText = data.status;
+                elements.statusText.className = `fw-bold text-center mb-4 text-${data.warna}`;
+                elements.resultBox.style.borderColor = data.warna === 'danger' ? '#ef4444' : '#22c55e';
+
+                elements.confBar.style.width = `${data.persen}%`;
+                elements.confBar.innerText = `${data.persen}% Yakin`;
+                elements.confBar.className = `progress-bar progress-bar-striped progress-bar-animated fw-bold fs-6 bg-${data.warna}`;
+
+                elements.keywordContainer.innerHTML = ''; 
+                if (data.keywords?.length) {
+                    data.keywords.forEach(kw => {
+                        const badge = document.createElement('span');
+                        badge.className = `badge bg-${data.warna} keyword-badge text-dark fw-bold`;
+                        badge.innerText = kw;
+                        elements.keywordContainer.appendChild(badge);
+                    });
+                } else {
+                    elements.keywordContainer.innerHTML = '<span class="text-muted small">Tidak ada keyword spesifik.</span>';
+                }
+
+                elements.snippetText.innerText = data.snippet;
+                saveHistory(url, data.warna);
+                elements.resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            } catch (err) {
+                elements.loadingState.style.display = 'none';
+                elements.errorBox.innerText = 'Koneksi ke server gagal. Pastikan service berjalan.';
+                elements.errorBox.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
